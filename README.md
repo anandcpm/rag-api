@@ -17,8 +17,8 @@ export OPENAI_API_KEY=sk-...
 
 # Optional overrides
 # export FAQ_DIR=./faqs
-# export EMBED_MODEL=text-embedding-ada-002
-# export LLM_MODEL=gpt-3.5-turbo
+# export EMBED_MODEL=text-embedding-3-small
+# export LLM_MODEL=gpt-6-luna
 
 # Run locally (bind to loopback for safety)
 uvicorn api_server:app --host 127.0.0.1 --port 8000

@@ -34,6 +34,7 @@ Three PRs in total, after the base commit.
 - An empty `question` returns **422** (the FastAPI default), but R9 asks for 400. Fixed in phase 3.
 - `ndarray | None` needs **Python 3.10+**; macOS ships 3.9. Documented in phase 3.
 - `ask_faq_core` returns `sources[:2]` in alphabetical order, which can drop the best match. Fixed in phase 2.
+- The starter's default `gpt-3.5-turbo` was shut down on 2026-10-23 according to [OpenAI's deprecations page](https://developers.openai.com/api/docs/deprecations), and `gpt-4o-mini` follows on 2027-01-14. Phase 2 moves the defaults to `gpt-6-luna` and `text-embedding-3-small`.
 
 ## Out of scope
 
