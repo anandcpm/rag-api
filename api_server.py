@@ -1,25 +1,67 @@
+import logging
+from contextlib import asynccontextmanager
+from typing import List
 
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
-from rag_core import ask_faq_core
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
 
-app = FastAPI(title="FAQ RAG API", version="1.0.0")
+import rag_core
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per OpenAI call is noise
+log = logging.getLogger("api")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Build the index before accepting requests, so a bad key or an empty FAQ
+    # directory stops the server at startup instead of failing every /ask.
+    rag_core._preload()
+    yield
+
+
+app = FastAPI(title="FAQ RAG API", version="1.0.0", lifespan=lifespan)
+
 
 class AskBody(BaseModel):
-    question: str = Field(..., min_length=3)
-    top_k: int = Field(4, ge=1, le=10)
+    # Unknown fields are rejected, so a typo like "topk" is not silently ignored.
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    question: str = Field(min_length=1, max_length=1000)
+    top_k: int = Field(rag_core.TOP_K_DEFAULT, ge=1, le=10, strict=True)
+
+
+class AskResponse(BaseModel):
+    answer: str
+    sources: List[str]
+
+
+@app.exception_handler(RequestValidationError)
+async def bad_input(_: Request, exc: RequestValidationError):
+    """Return 400 with a readable message, instead of FastAPI's default 422."""
+    problems = []
+    for err in exc.errors():
+        if err["type"] == "json_invalid":
+            problems.append("body is not valid JSON")
+        else:
+            field = ".".join(str(part) for part in err["loc"][1:]) or "body"
+            problems.append(f"{field}: {err['msg']}")
+    return JSONResponse(status_code=400, content={"detail": "; ".join(problems)})
+
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
 
-@app.post("/ask")
+
+@app.post("/ask", response_model=AskResponse)
 def ask(body: AskBody):
     try:
-        result = ask_faq_core(body.question.strip(), top_k=body.top_k)
-        return {"answer": result["answer"], "sources": result["sources"]}
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        return rag_core.ask_faq_core(body.question, top_k=body.top_k)
     except Exception:
-        # Don't leak internals
+        # Input is already validated, so anything raised here is our fault, not
+        # the caller's. Log the details; don't leak them.
+        log.exception("/ask failed")
         raise HTTPException(status_code=500, detail="Internal error")
