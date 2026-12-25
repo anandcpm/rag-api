@@ -1,29 +1,109 @@
-# FAQ RAG + Local API (Starter Skeleton)
+# FAQ RAG + Local API
 
-This is a minimal starting point for the HTTP API option.
+Answers questions from a small set of markdown FAQs, cites the source files, and exposes this as a local HTTP API.
 
-## Contents
-- `rag_core.py` — RAG core
-- `api_server.py` — FastAPI app exposing `/health` and `/ask`
-- `faqs/` — tiny sample corpus
-- `requirements.txt`
+| File | Role |
+|---|---|
+| `rag_core.py` | RAG core: chunk, embed, retrieve, generate, cite |
+| `api_server.py` | FastAPI wrapper: `GET /health`, `POST /ask`, validation, status codes |
+| `faqs/` | Sample corpus |
+| `tests/` | Offline tests; they never call OpenAI |
+| `plan.md` | Requirements and how the build was phased |
 
-## Quick Start
+## Quick start
+
+Needs Python 3.10 or newer (macOS ships 3.9; check with `python3 --version`).
+
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 export OPENAI_API_KEY=sk-...
 
-# Optional overrides
-# export FAQ_DIR=./faqs
-# export EMBED_MODEL=text-embedding-3-small
-# export LLM_MODEL=gpt-6-luna
-
-# Run locally (bind to loopback for safety)
+# Loopback only: there is no authentication.
 uvicorn api_server:app --host 127.0.0.1 --port 8000
-
-# Test
-curl -s http://127.0.0.1:8000/health
-curl -s -X POST http://127.0.0.1:8000/ask -H 'Content-Type: application/json'   -d '{"question":"How do I reset my password?","top_k":4}'
 ```
+
+To keep the key in a file, put `OPENAI_API_KEY=sk-...` in `.env` (ignored by Git) and load it with `set -a; source .env; set +a`.
+
+```bash
+curl -s http://127.0.0.1:8000/health
+# {"status":"ok"}
+
+curl -s -X POST http://127.0.0.1:8000/ask -H 'Content-Type: application/json' \
+  -d '{"question":"How do I reset my password?","top_k":4}'
+# {"answer":"Use the reset link on the login page. [faq_auth.md]","sources":["faq_auth.md","faq_sso.md"]}
+```
+
+Without the server: `python rag_core.py`. Tests: `pip install -r requirements-dev.txt && pytest`.
+
+## API
+
+`POST /ask` takes `{"question": string, "top_k"?: integer}`. `question` is 1 to 1000 characters; `top_k` is 1 to 10, default 4.
+
+| Status | When | Body |
+|---|---|---|
+| 200 | Success | `{"answer": "...", "sources": ["..."]}`, never any other keys |
+| 400 | Blank or missing `question`, `top_k` out of range or not an integer, unknown field, invalid JSON | `{"detail": "top_k: Input should be ..."}` |
+| 500 | Anything that fails on our side, including OpenAI errors | `{"detail": "Internal error"}`; details go to the server log only |
+
+## Configuration
+
+All from environment variables. The app refuses to start without `OPENAI_API_KEY`.
+
+| Variable | Default | |
+|---|---|---|
+| `EMBED_MODEL` | `text-embedding-3-small` | |
+| `LLM_MODEL` | `gpt-6-luna` | |
+| `FAQ_DIR` | `./faqs` | |
+| `CHUNK_SIZE` | `200` | Maximum characters of answer text per chunk |
+| `TOP_K_DEFAULT` | `4` | |
+| `OPENAI_TIMEOUT` | `20` | Seconds per attempt |
+| `OPENAI_MAX_RETRIES` | `2` | Retries on timeouts, rate limits and server errors |
+
+## How it works
+
+1. **Chunk.** Each file is split into question/answer entries, and each answer into sentence-aligned chunks of up to 200 characters. Every chunk starts with its document title and question.
+2. **Embed.** At startup, all chunks are embedded in one request and kept in memory as a matrix of unit-length rows.
+3. **Retrieve.** The question is embedded the same way. A matrix product gives the cosine similarities, and the top 4 chunks are kept.
+4. **Generate.** The model answers only from those chunks, cites filenames inline, or says it doesn't know.
+5. **Cite.** `sources` lists the files the answer cites, topped up to two with the next best retrieved file.
+
+## Design decisions
+
+| Decision | Why | Trade-off |
+|---|---|---|
+| Split by question, then sentence | Plain 200-character slices cut words in half and mix unrelated answers | Assumes FAQ-shaped markdown |
+| Repeat the question on every chunk | The second half of a long answer still names its topic | Full chunks run slightly over 200 characters (longest: 222) |
+| In-memory matrix, no vector database | Exact and instant for 6 chunks, with nothing to deploy | Re-embeds the corpus on every start |
+| Add a chunk from a second file when the top 4 share one | Meets the two-source rule without losing a better match | That file may be only loosely related |
+| Cited files first in `sources` | Shows what supports the answer; invented filenames are ignored | An "I don't know" answer still lists two files |
+| Index built at startup, not import | A bad key or empty corpus stops the server at once; tests stay offline | Startup needs OpenAI to be reachable |
+| Bad input returns 400, not FastAPI's 422 | The brief asks for 400 | The generated `/docs` page still mentions 422 |
+| Newer default models than the starter | [OpenAI lists](https://developers.openai.com/api/docs/deprecations) `gpt-3.5-turbo` as shut down on 2026-10-23 | |
+
+**Extras.** Model calls have a timeout and retries. The log has one line per question with the time taken and the similarity scores, but not the question text, which may be personal.
+
+## Results
+
+Run live with the default models, once per question.
+
+| Question | Answer (shortened) | `sources` | Top score |
+|---|---|---|---|
+| How do I reset my password? | Use the reset link on the login page | auth, sso | 0.67 |
+| I can't log in, I forgot my credentials | Use the reset link | auth, sso | 0.47 |
+| How do I enable SSO? | Contact your admin | sso, auth | 0.79 |
+| PTO policy and notice? | Unlimited, 15-day minimum, 2 weeks' notice except emergencies | employee, sso | 0.65 |
+| Equity vested after 3 years? | 55% | employee, sso | 0.61 |
+| Dress code? | I don't know based on the FAQs | employee, sso | 0.26 |
+| Capital of France? | I don't know based on the FAQs | auth, employee | 0.07 |
+
+## Scaling this up
+
+Roughly in the order the need would appear:
+
+1. **Evaluation set:** a file of questions with expected sources, run on every change.
+2. **Similarity floor:** skip the model call when nothing scores well. The results above suggest a cut-off between 0.26 and 0.47, but that needs more data.
+3. **Persistent index:** a vector store such as pgvector, re-embedding only the files that changed.
+4. **Hybrid search and reranking:** once there are enough documents for near-misses to matter.
+5. **Service concerns:** authentication, rate limits, and metrics before exposing it beyond one machine.
