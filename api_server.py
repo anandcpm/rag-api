@@ -9,8 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import rag_core
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per OpenAI call is noise
+# Libraries log at WARNING, the RAG core at INFO: one line per question, not per HTTP call.
+logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.getLogger("rag").setLevel(logging.INFO)
 log = logging.getLogger("api")
 
 
