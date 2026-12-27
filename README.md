@@ -9,6 +9,7 @@ Answers questions from a small set of markdown FAQs, cites the source files, and
 | `faqs/` | Sample corpus |
 | `tests/` | Offline tests; they never call OpenAI |
 | `plan.md` | Requirements and how the build was phased |
+| `walkthrough.html` | Interactive walkthrough of the architecture and data flow; open it in a browser |
 
 ## Quick start
 
