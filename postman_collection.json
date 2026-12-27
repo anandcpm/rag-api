@@ -1,0 +1,559 @@
+{
+  "info": {
+    "name": "RAG API test scenarios",
+    "description": "Tests for the local FAQ RAG API. Start the server first. Requests in the Questions folder each make a small paid OpenAI call; the others cost nothing.\n\nAnswers are checked for key facts and citations, not exact wording, because the model's phrasing varies.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Service is up",
+      "item": [
+        {
+          "name": "Health check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Reports ok\", () => pm.expect(pm.response.json()).to.eql({ status: \"ok\" }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Confirms the server is running. Does not call OpenAI."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Questions",
+      "item": [
+        {
+          "name": "Reset a password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Body has only answer and sources\", () => pm.expect(body).to.have.all.keys(\"answer\", \"sources\"));",
+                  "pm.test(\"At least two different sources\", () => pm.expect(new Set(body.sources).size).to.be.at.least(2));",
+                  "pm.test(\"Answer mentions: login page\", () => pm.expect(body.answer.toLowerCase()).to.include(\"login page\"));",
+                  "pm.test(\"Answer cites faq_auth.md\", () => pm.expect(body.answer).to.include(\"faq_auth.md\"));",
+                  "pm.test(\"Cited file is listed first\", () => pm.expect(body.sources[0]).to.eql(\"faq_auth.md\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ask"
+              ]
+            },
+            "description": "One clear match.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"How do I reset my password?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Work out vested equity",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Body has only answer and sources\", () => pm.expect(body).to.have.all.keys(\"answer\", \"sources\"));",
+                  "pm.test(\"At least two different sources\", () => pm.expect(new Set(body.sources).size).to.be.at.least(2));",
+                  "pm.test(\"Answer mentions: 55%\", () => pm.expect(body.answer.toLowerCase()).to.include(\"55%\"));",
+                  "pm.test(\"Answer cites faq_employee.md\", () => pm.expect(body.answer).to.include(\"faq_employee.md\"));",
+                  "pm.test(\"Cited file is listed first\", () => pm.expect(body.sources[0]).to.eql(\"faq_employee.md\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ask"
+              ]
+            },
+            "description": "The model adds up 10% + 22.5% + 22.5%.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"How much of my equity is vested after 3 years?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Two topics at once",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Body has only answer and sources\", () => pm.expect(body).to.have.all.keys(\"answer\", \"sources\"));",
+                  "pm.test(\"At least two different sources\", () => pm.expect(new Set(body.sources).size).to.be.at.least(2));",
+                  "pm.test(\"Answer mentions: login page\", () => pm.expect(body.answer.toLowerCase()).to.include(\"login page\"));",
+                  "pm.test(\"Answer mentions: admin\", () => pm.expect(body.answer.toLowerCase()).to.include(\"admin\"));",
+                  "pm.test(\"Answer cites faq_auth.md\", () => pm.expect(body.answer).to.include(\"faq_auth.md\"));",
+                  "pm.test(\"Answer cites faq_sso.md\", () => pm.expect(body.answer).to.include(\"faq_sso.md\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ask"
+              ]
+            },
+            "description": "Needs two files, both cited.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"How do I reset my password and turn on SSO?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Not in the FAQs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Body has only answer and sources\", () => pm.expect(body).to.have.all.keys(\"answer\", \"sources\"));",
+                  "pm.test(\"At least two different sources\", () => pm.expect(new Set(body.sources).size).to.be.at.least(2));",
+                  "pm.test(\"Answer mentions: know based on the FAQs\", () => pm.expect(body.answer.toLowerCase()).to.include(\"know based on the faqs\"));",
+                  "pm.test(\"Answer cites no file\", () => pm.expect(body.answer).to.not.include(\".md\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ask"
+              ]
+            },
+            "description": "The API should admit it does not know. Still a 200, because the request was fine.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"What is the dress code?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Only one passage (top_k 1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Body has only answer and sources\", () => pm.expect(body).to.have.all.keys(\"answer\", \"sources\"));",
+                  "pm.test(\"At least two different sources\", () => pm.expect(new Set(body.sources).size).to.be.at.least(2));",
+                  "pm.test(\"Answer mentions: March\", () => pm.expect(body.answer.toLowerCase()).to.include(\"march\"));",
+                  "pm.test(\"Answer cites faq_employee.md\", () => pm.expect(body.answer).to.include(\"faq_employee.md\"));",
+                  "pm.test(\"Cited file is listed first\", () => pm.expect(body.sources[0]).to.eql(\"faq_employee.md\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ask"
+              ]
+            },
+            "description": "A passage from a second file is added so two sources can be listed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"When are equity grants reviewed?\",\n  \"top_k\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Invalid requests (400)",
+      "item": [
+        {
+          "name": "Blank question",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error says what to fix\", () => pm.expect(pm.response.json()).to.eql({ detail: \"question: String should have at least 1 character\" }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ask"
+              ]
+            },
+            "description": "Spaces are trimmed before the check.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "top_k too high",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error says what to fix\", () => pm.expect(pm.response.json()).to.eql({ detail: \"top_k: Input should be less than or equal to 10\" }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ask"
+              ]
+            },
+            "description": "The limit is 10.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"What is the PTO policy?\",\n  \"top_k\": 11\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "top_k sent as text",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error says what to fix\", () => pm.expect(pm.response.json()).to.eql({ detail: \"top_k: Input should be a valid integer\" }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ask"
+              ]
+            },
+            "description": "A number in quotes is text.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"What is the PTO policy?\",\n  \"top_k\": \"4\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Misspelled field",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error says what to fix\", () => pm.expect(pm.response.json()).to.eql({ detail: \"topk: Extra inputs are not permitted\" }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ask"
+              ]
+            },
+            "description": "Unknown fields are refused, so typos are not silently ignored.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"What is the PTO policy?\",\n  \"topk\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Broken JSON",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error says what to fix\", () => pm.expect(pm.response.json()).to.eql({ detail: \"body is not valid JSON\" }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ask"
+              ]
+            },
+            "description": "The closing brace is missing on purpose.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\": \"What is the PTO policy?\"",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Wrong method (405)",
+      "item": [
+        {
+          "name": "GET instead of POST on /ask",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 405\", () => pm.response.to.have.status(405));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ask"
+              ]
+            },
+            "description": "/ask only accepts POST."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
