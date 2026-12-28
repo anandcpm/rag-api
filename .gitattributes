@@ -1,2 +1,7 @@
-# The walkthrough is documentation; leave it out of GitHub's language stats.
-walkthrough.html linguist-documentation
+# Count application logic in GitHub language statistics.
+*.py linguist-detectable=true
+# The RAG core and API server are the key source files.
+rag_core.py linguist-language=Python linguist-generated=false linguist-vendored=false
+api_server.py linguist-language=Python linguist-generated=false linguist-vendored=false
+# The walkthrough page is documentation, not application code.
+*.html linguist-detectable=false
