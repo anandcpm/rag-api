@@ -16,29 +16,45 @@ Answers questions from a small set of markdown FAQs, cites the source files, and
 
 Requires Python 3.10 or newer. Python 3.13 is recommended. Check your installed version with `python3 --version`. If you're using an older version, install a supported Python release before creating the virtual environment.
 
-On a fresh Mac, install [Homebrew](https://brew.sh/) and follow its instructions to add `brew` to your shell. Then install Python 3.13 and clone the repository.
+On a fresh Mac, install [Homebrew](https://brew.sh/) and follow its instructions to add `brew` to your shell. Then install Python 3.13.
+
+You'll also need an OpenAI API key with access to the configured models. Run steps 1–4 in the same Terminal window.
+
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/anandcpm/rag-api.git
 cd rag-api
+```
+
+### 2. Create the virtual environment and install dependencies
+
+```bash
 python3.13 -m venv .venv
 source .venv/bin/activate
 python --version  # Expect Python 3.13.x
 python -m pip install -r requirements.txt
 ```
 
-Replace `sk-...` with your OpenAI API key and start the API in the same terminal.
+### 3. Enter your API key
+
+In macOS Terminal (zsh), run this block and paste your key at the prompt. Press Enter. The key stays hidden.
 
 ```bash
-export OPENAI_API_KEY=sk-...
+read -s "OPENAI_API_KEY?Enter OpenAI API key: "
+export OPENAI_API_KEY
+echo
+```
 
-# Loopback only: there is no authentication.
+### 4. Start the server
+
+```bash
 python -m uvicorn api_server:app --host 127.0.0.1 --port 8000
 ```
 
-To keep the key in a file, put `OPENAI_API_KEY=sk-...` in `.env` (ignored by Git) and load it with `set -a; source .env; set +a`.
+### 5. Test the API in a second terminal
 
-Leave the server running and run these curl checks in a second terminal.
+Leave the server running. Open a second Terminal window and run both checks.
 
 ```bash
 curl -s http://127.0.0.1:8000/health
@@ -48,6 +64,8 @@ curl -s -X POST http://127.0.0.1:8000/ask -H 'Content-Type: application/json' \
   -d '{"question":"How do I reset my password?","top_k":4}'
 # {"answer":"Use the reset link on the login page. [faq_auth.md]","sources":["faq_auth.md","faq_sso.md"]}
 ```
+
+To reuse the key in a file, put `OPENAI_API_KEY=sk-...` in `.env` (ignored by Git) and load it with `set -a; source .env; set +a`.
 
 Without the server: `python rag_core.py`. Tests: `pip install -r requirements-dev.txt && pytest`.
 
