@@ -154,6 +154,6 @@ Roughly in the order the need would appear:
 
 ## Troubleshooting
 
-On a fresh Mac, download the Python 3.13 macOS installer from [Python.org](https://www.python.org/downloads/macos/) and run it.
+On a fresh Mac, install [Homebrew](https://brew.sh/) and follow its instructions to add `brew` to your shell. Then install Python 3.13 and clone the repository.
 
 Python 3.9 raises `TypeError: unsupported operand type(s) for |: 'type' and 'NoneType'` at `np.ndarray | None`. If your virtual environment is active, run `deactivate`. From `rag-api`, run `mv .venv .venv-py39` and resume Quick start at `python3.13 -m venv .venv`.
