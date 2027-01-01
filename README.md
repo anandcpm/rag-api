@@ -169,6 +169,12 @@ Roughly in the order the need would appear:
 
 ## Troubleshooting
 
-On a fresh Mac, install [Homebrew](https://brew.sh/) and follow its instructions to add `brew` to your shell. Then install Python 3.13 and clone the repository.
+If the API server raises `TypeError: unsupported operand type(s) for |: 'type' and 'NoneType'` at `np.ndarray | None`, you're running Python 3.9 or older. This union syntax requires Python 3.10 or newer.
 
-Python 3.9 raises `TypeError: unsupported operand type(s) for |: 'type' and 'NoneType'` at `np.ndarray | None`. If your virtual environment is active, run `deactivate`. From `rag-api`, run `mv .venv .venv-py39` and resume Quick start at `python3.13 -m venv .venv`.
+Install the recommended Python 3.13 with [Homebrew](https://brew.sh/). If you already have Python 3.13, skip this command.
+
+```bash
+brew install python@3.13
+```
+
+If the old virtual environment is active, run `deactivate`. From the `rag-api` directory, move it aside with `mv .venv .venv-old`. Resume Quick Start at step 2 to create a new environment and restart the server.
