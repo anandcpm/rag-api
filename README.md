@@ -14,30 +14,47 @@ Answers questions from a small set of markdown FAQs, cites the source files, and
 
 ## Quick start
 
-Needs Python 3.10 or newer (macOS ships 3.9; check with `python3 --version`).
+Requires Python 3.10 or newer. Python 3.13 is recommended. Check your installed version with `python3 --version`. If you're using an older version, install a supported Python release before creating the virtual environment.
+
+On a fresh Mac, install [Homebrew](https://brew.sh/) and follow its instructions to add `brew` to your shell. Then install Python 3.13 and clone the repository.
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+brew install python@3.13
+git clone https://github.com/anandcpm/rag-api.git
+cd rag-api
+python3.13 -m venv .venv
+source .venv/bin/activate
+python --version  # Expect Python 3.13.x
+python -m pip install -r requirements.txt
+```
 
+Replace `sk-...` with your OpenAI API key and start the API in the same terminal.
+
+```bash
 export OPENAI_API_KEY=sk-...
 
 # Loopback only: there is no authentication.
-uvicorn api_server:app --host 127.0.0.1 --port 8000
+python -m uvicorn api_server:app --host 127.0.0.1 --port 8000
 ```
 
 To keep the key in a file, put `OPENAI_API_KEY=sk-...` in `.env` (ignored by Git) and load it with `set -a; source .env; set +a`.
+
+Leave the server running and run these curl checks in a second terminal.
 
 ```bash
 curl -s http://127.0.0.1:8000/health
 # {"status":"ok"}
 
 curl -s -X POST http://127.0.0.1:8000/ask -H 'Content-Type: application/json' \
-  -d '{"question":"How do I reset my password?","top_k":4}'
+  -d '{"question":"How do I reset my password?"}'
 # {"answer":"Use the reset link on the login page. [faq_auth.md]","sources":["faq_auth.md","faq_sso.md"]}
 ```
 
 Without the server: `python rag_core.py`. Tests: `pip install -r requirements-dev.txt && pytest`.
+
+### Troubleshooting Python 3.9
+
+If startup fails at `np.ndarray | None` with `TypeError: unsupported operand type(s) for |: 'type' and 'NoneType'`, check `python --version`. Python 3.9 lacks support for this union annotation. If the old environment is active, run `deactivate`. From `rag-api`, move it aside with `mv .venv .venv-py39`. Repeat the setup from `python3.13 -m venv .venv` through the server start.
 
 ## API
 
@@ -88,24 +105,38 @@ All from environment variables. The app refuses to start without `OPENAI_API_KEY
 
 ## Results
 
-Run live with the default models, once per question.
+These are the expected results from [postman_collection.json](postman_collection.json). Each `POST /ask` question should return HTTP 200 with only `answer` and `sources`, and at least two distinct filenames in `sources`. Postman checks the quoted phrases in `answer` case-insensitively and checks filenames exactly.
 
-| Question | Answer (shortened) | `sources` | Top score |
+| Question | `top_k` | Expected answer | Citation checks |
 |---|---|---|---|
-| How do I reset my password? | Use the reset link on the login page | auth, sso | 0.67 |
-| I can't log in, I forgot my credentials | Use the reset link | auth, sso | 0.47 |
-| How do I enable SSO? | Contact your admin | sso, auth | 0.79 |
-| PTO policy and notice? | Unlimited, 15-day minimum, 2 weeks' notice except emergencies | employee, sso | 0.65 |
-| Equity vested after 3 years? | 55% | employee, sso | 0.61 |
-| Dress code? | I don't know based on the FAQs | employee, sso | 0.26 |
-| Capital of France? | I don't know based on the FAQs | auth, employee | 0.07 |
+| How do I reset my password? | 4 (default) | Use the reset link on the “login page”. | `faq_auth.md` in the answer and first in `sources` |
+| How much of my equity is vested after 3 years? | 4 (default) | “55%” is vested. | `faq_employee.md` in the answer and first in `sources` |
+| How do I reset my password and turn on SSO? | 4 (default) | Use the reset link on the “login page” and contact your “admin” to enable SSO. | `faq_auth.md` and `faq_sso.md` in the answer |
+| What is the dress code? | 4 (default) | I don’t know based on the FAQs. Required phrase “know based on the FAQs”. | No `.md` in the answer |
+| When are equity grants reviewed? | 1 | Grants are reviewed annually in “March”. | `faq_employee.md` in the answer and first in `sources` |
+
+The first four requests omit `top_k`. The last explicitly sets `top_k` to 1. When the selected passages cover only one file, retrieval adds the best passage from another file.
+
+### API contract checks
+
+- `GET /health` returns HTTP 200 with `{"status":"ok"}`.
+- `GET /ask` returns HTTP 405.
+- Each invalid `POST /ask` below returns HTTP 400 with a JSON object containing only the indicated `detail`.
+
+| Request body | Expected `detail` |
+|---|---|
+| `{"question": "   "}` | `question: String should have at least 1 character` |
+| `{"question": "What is the PTO policy?", "top_k": 11}` | `top_k: Input should be less than or equal to 10` |
+| `{"question": "What is the PTO policy?", "top_k": "4"}` | `top_k: Input should be a valid integer` |
+| `{"question": "What is the PTO policy?", "topk": 4}` | `topk: Extra inputs are not permitted` |
+| `{"question": "What is the PTO policy?"` | `body is not valid JSON` |
 
 ## Scaling this up
 
 Roughly in the order the need would appear:
 
 1. **Evaluation set:** a file of questions with expected sources, run on every change.
-2. **Similarity floor:** skip the model call when nothing scores well. The results above suggest a cut-off between 0.26 and 0.47, but that needs more data.
+2. **Similarity floor:** skip the model call when nothing scores well. Use a labeled evaluation set to choose a cutoff.
 3. **Persistent index:** a vector store such as pgvector, re-embedding only the files that changed.
 4. **Hybrid search and reranking:** once there are enough documents for near-misses to matter.
 5. **Service concerns:** authentication, rate limits, and metrics before exposing it beyond one machine.
