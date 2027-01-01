@@ -16,7 +16,7 @@ Answers questions from a small set of markdown FAQs, cites the source files, and
 
 Requires Python 3.10 or newer. Python 3.13 is recommended. Check your installed version with `python3 --version`. If you're using an older version, install a supported Python release before creating the virtual environment.
 
-On a fresh Mac, install [Homebrew](https://brew.sh/) and follow its instructions to add `brew` to your shell. Then install Python 3.13.
+On a fresh Mac, download the Python 3.13 macOS installer from [Python.org](https://www.python.org/downloads/macos/) and run it.
 
 You'll also need an OpenAI API key with access to the configured models. Run steps 1–4 in the same Terminal window.
 
