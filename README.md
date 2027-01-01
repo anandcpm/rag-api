@@ -19,7 +19,6 @@ Requires Python 3.10 or newer. Python 3.13 is recommended. Check your installed 
 On a fresh Mac, install [Homebrew](https://brew.sh/) and follow its instructions to add `brew` to your shell. Then install Python 3.13 and clone the repository.
 
 ```bash
-brew install python@3.13
 git clone https://github.com/anandcpm/rag-api.git
 cd rag-api
 python3.13 -m venv .venv
@@ -46,15 +45,11 @@ curl -s http://127.0.0.1:8000/health
 # {"status":"ok"}
 
 curl -s -X POST http://127.0.0.1:8000/ask -H 'Content-Type: application/json' \
-  -d '{"question":"How do I reset my password?"}'
+  -d '{"question":"How do I reset my password?","top_k":4}'
 # {"answer":"Use the reset link on the login page. [faq_auth.md]","sources":["faq_auth.md","faq_sso.md"]}
 ```
 
 Without the server: `python rag_core.py`. Tests: `pip install -r requirements-dev.txt && pytest`.
-
-### Troubleshooting Python 3.9
-
-If startup fails at `np.ndarray | None` with `TypeError: unsupported operand type(s) for |: 'type' and 'NoneType'`, check `python --version`. Python 3.9 lacks support for this union annotation. If the old environment is active, run `deactivate`. From `rag-api`, move it aside with `mv .venv .venv-py39`. Repeat the setup from `python3.13 -m venv .venv` through the server start.
 
 ## API
 
@@ -140,3 +135,7 @@ Roughly in the order the need would appear:
 3. **Persistent index:** a vector store such as pgvector, re-embedding only the files that changed.
 4. **Hybrid search and reranking:** once there are enough documents for near-misses to matter.
 5. **Service concerns:** authentication, rate limits, and metrics before exposing it beyond one machine.
+
+## Troubleshooting
+
+Python 3.9 raises `TypeError: unsupported operand type(s) for |: 'type' and 'NoneType'` at `np.ndarray | None`. If your virtual environment is active, run `deactivate`. From `rag-api`, run `mv .venv .venv-py39` and resume Quick start at `python3.13 -m venv .venv`.
