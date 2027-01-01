@@ -16,8 +16,6 @@ Answers questions from a small set of markdown FAQs, cites the source files, and
 
 Requires Python 3.10 or newer. Python 3.13 is recommended. Check your installed version with `python3 --version`. If you're using an older version, install a supported Python release before creating the virtual environment.
 
-On a fresh Mac, download the Python 3.13 macOS installer from [Python.org](https://www.python.org/downloads/macos/) and run it.
-
 You'll also need an OpenAI API key with access to the configured models. Run steps 1–4 in the same Terminal window.
 
 ### 1. Clone the repository
@@ -155,5 +153,7 @@ Roughly in the order the need would appear:
 5. **Service concerns:** authentication, rate limits, and metrics before exposing it beyond one machine.
 
 ## Troubleshooting
+
+On a fresh Mac, download the Python 3.13 macOS installer from [Python.org](https://www.python.org/downloads/macos/) and run it.
 
 Python 3.9 raises `TypeError: unsupported operand type(s) for |: 'type' and 'NoneType'` at `np.ndarray | None`. If your virtual environment is active, run `deactivate`. From `rag-api`, run `mv .venv .venv-py39` and resume Quick start at `python3.13 -m venv .venv`.
