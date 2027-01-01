@@ -50,9 +50,24 @@ echo
 python -m uvicorn api_server:app --host 127.0.0.1 --port 8000
 ```
 
-### 5. Test the API in a second terminal
+### 5. Test the API
 
-Leave the server running. Open a second Terminal window and run both checks.
+Leave the server running.
+
+**Recommended · Postman** — In the Postman desktop app, select **Import** and choose [postman_collection.json](postman_collection.json). Open **RAG API test scenarios** and select **Run** to run all 12 requests. The collection uses `http://127.0.0.1:8000` by default.
+
+Here are a few examples. See [Results](#results) for all expected outcomes.
+
+| Test | Example | Expected |
+|---|---|---|
+| Multi-document retrieval | How do I reset my password and turn on SSO? | The answer cites both `faq_auth.md` and `faq_sso.md`. |
+| Equity vesting | How much of my equity is vested after 3 years? | 55% vested, citing `faq_employee.md`. |
+| Missing information | What is the dress code? | The answer says the FAQs don't provide the information and cites no file. |
+| Retrieval with `top_k=1` | When are equity grants reviewed? | March, citing `faq_employee.md`, with at least two distinct files in `sources`. |
+| Input validation | Blank question or `top_k=11` | HTTP 400 |
+| Wrong method | `GET /ask` | HTTP 405 |
+
+**Quick check with curl** — Open a second Terminal window and run both checks.
 
 ```bash
 curl -s http://127.0.0.1:8000/health
