@@ -177,4 +177,4 @@ Install the recommended Python 3.13 with [Homebrew](https://brew.sh/). If you al
 brew install python@3.13
 ```
 
-If the old virtual environment is active, run `deactivate`. From the `rag-api` directory, move it aside with `mv .venv .venv-old`. Resume Quick Start at step 2 to create a new environment and restart the server.
+If the old virtual environment is active, run `deactivate`. From the `rag-api` directory, move it aside with `mv .venv .venv-old`. Resume Quick start at step 2 to create a new environment and restart the server.
